@@ -35,13 +35,17 @@ from venue import venue_from_env_cc
 
 HANDLE_CC = "calm-condor-options-27qq"
 # The 58000 wing quote stayed wider than the venue spread limit for
-# days, so the wing sits one strike closer where the quote is tradable.
-WING_SYMBOL_CC = "BTC_USDC-8JAN27-57000-C"
+# days and no strike sits between it and the short, so wing mode keeps
+# retrying that quote while convex mode closes the naked short itself.
+WING_SYMBOL_CC = "BTC_USDC-8JAN27-58000-C"
 WING_TARGET_CC = 0.3
 CALL_SYMBOL_CC = "BTC_USDC-8JAN27-56000-C"
-CALL_NET_LONG_CC = 3.0
+# Targets can be staged with the environment: half the strangle early
+# (closing the naked shorts and securing the tag share), the rest into
+# the final session when less theta remains to decay.
+CALL_NET_LONG_CC = float(os.environ.get("CALL_TARGET", "3.0"))
 PUT_SYMBOL_CC = "BTC_USDC-8JAN27-44000-P"
-PUT_NET_LONG_CC = 2.0
+PUT_NET_LONG_CC = float(os.environ.get("PUT_TARGET", "2.0"))
 LISTED_SYMBOL_CC = "QQQ270115C00715000"
 LISTED_TARGET_CC = 40
 DERIBIT_SLICE_CC = 0.05
