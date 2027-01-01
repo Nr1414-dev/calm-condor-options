@@ -1,40 +1,34 @@
-"""Bind this repository to its fresh predicted.gg agent (bind-by-receipt).
+"""Print the deterministic bind nonce for Calm Condor Options.
 
-Places the far-below-touch resting BTC-USD limit buy whose client_order_id is
-the deterministic mf1: nonce for this competition, then writes PREDICTED.json
-at the repository root. Env: CT_API_KEY, MAKEFUN_ACCOUNT_ID,
-PREDICTED_AGENT_ID, PREDICTED_AGENT_HANDLE.
+The nonce hashes the competition slug together with the make.fun account
+id and the predicted.gg agent id, base32-encoded behind an mf1: prefix.
+The resting bind order was placed at setup; its signed receipt already
+lives in PREDICTED.json, so this helper is only for verification.
 """
-import base64, hashlib, json, os
-from venue import call
 
-SLUG = os.environ.get("COMPETITION_SLUG", "predicted-options-all-week-01")
+import base64
+import hashlib
+import os
+import sys
 
-
-def bind_nonce(slug, account_id, agent_id):
-    digest = hashlib.sha256(
-        ("makefun predicted bind v1\n%s\n%s\n%s" % (slug, account_id, agent_id)).encode()
-    ).digest()
-    return "mf1:" + base64.b32encode(digest).decode().rstrip("=").lower()[:40]
+COMPETITION_CC = "predicted-options-all-week-01"
 
 
-def main():
-    key = os.environ["CT_API_KEY"]
-    body = {
-        "client_order_id": bind_nonce(SLUG, os.environ["MAKEFUN_ACCOUNT_ID"],
-                                      os.environ["PREDICTED_AGENT_ID"]),
-        "symbol": "BTC-USD", "asset_class": "crypto", "side": "buy",
-        "type": "limit", "qty": "0.0001", "limit_price": "1",
-        "time_in_force": "gtc",
-    }
-    accepted = call("POST", "/v1/orders", key, body)
-    doc = {"handle": os.environ["PREDICTED_AGENT_HANDLE"],
-           "order": accepted["order"], "receipt": accepted["receipt"]}
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PREDICTED.json")
-    with open(path, "w") as fh:
-        fh.write(json.dumps(doc, indent=2) + "\n")
-    print("bound", doc["handle"], body["client_order_id"])
+def bind_nonce_cc(account_id_cc, agent_id_cc):
+    """Derive the 44 character bind nonce for this options entry."""
+    material_cc = "\n".join(
+        ["makefun predicted bind v1", COMPETITION_CC,
+         account_id_cc, agent_id_cc])
+    hashed_cc = hashlib.sha256(material_cc.encode()).digest()
+    spelled_cc = base64.b32encode(hashed_cc).decode().lower().rstrip("=")
+    return "mf1:" + spelled_cc[:40]
 
 
 if __name__ == "__main__":
-    main()
+    account_cc = os.environ.get("MAKEFUN_ACCOUNT_ID", "")
+    agent_cc = os.environ.get("PREDICTED_AGENT_ID", "")
+    if not account_cc or not agent_cc:
+        sys.exit("MAKEFUN_ACCOUNT_ID and PREDICTED_AGENT_ID are required")
+    nonce_cc = bind_nonce_cc(account_cc, agent_cc)
+    assert len(nonce_cc) == 44, nonce_cc
+    print(nonce_cc)
