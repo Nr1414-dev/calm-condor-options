@@ -43,7 +43,7 @@ class CondorVenue:
         # A fresh Request is built per attempt because a spent one cannot
         # be replayed, and HTTP refusals are answers, not retry fodder.
         last_error_cc = None
-        for attempt_cc in range(3):
+        for attempt_cc in range(5):
             retry_cc = urllib.request.Request(
                 API_ROOT_CC + path_cc,
                 data=encoded_cc,

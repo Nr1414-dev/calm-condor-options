@@ -9,8 +9,9 @@ plus half a percent to matter, and a flat condor book will not produce
 it, so the final plan buys convexity instead of defending theta:
 
   wing    close the one naked short: the BTC 56000 call never got its
-          58000 wing because the quoted spread stayed over the venue
-          limit.  Buying the wing in minimum-size slices caps that tail
+          far wing because that quote stayed over the venue spread
+          limit, so the wing sits at 57000.  Buying it in minimum-size
+          slices caps that tail
           and, slice by slice, also builds the tagged-order share the
           deadline reading requires.
   convex  flip the BTC call and put strikes the condor is short into
@@ -33,7 +34,9 @@ import time
 from venue import venue_from_env_cc
 
 HANDLE_CC = "calm-condor-options-27qq"
-WING_SYMBOL_CC = "BTC_USDC-8JAN27-58000-C"
+# The 58000 wing quote stayed wider than the venue spread limit for
+# days, so the wing sits one strike closer where the quote is tradable.
+WING_SYMBOL_CC = "BTC_USDC-8JAN27-57000-C"
 WING_TARGET_CC = 0.3
 CALL_SYMBOL_CC = "BTC_USDC-8JAN27-56000-C"
 CALL_NET_LONG_CC = 3.0
@@ -124,7 +127,10 @@ def main_cc():
         if listed_need_cc > 0:
             buy_slices_cc(venue_cc, LISTED_SYMBOL_CC, listed_need_cc,
                           LISTED_SLICE_CC, dry_cc)
-    print("window after", venue_cc.window_cc(HANDLE_CC).get("gates"))
+    try:
+        print("window after", venue_cc.window_cc(HANDLE_CC).get("gates"))
+    except Exception as refresh_cc:
+        print("window refresh failed (orders already placed):", refresh_cc)
 
 
 if __name__ == "__main__":
