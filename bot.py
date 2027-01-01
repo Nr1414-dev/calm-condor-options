@@ -54,6 +54,15 @@ DERIBIT_SLICE_CC = 0.05
 LISTED_SLICE_CC = 5
 
 
+def refresh_positions_cc(venue_cc, fallback_cc):
+    """Re-read positions between legs; a dropped reply keeps the old view."""
+    try:
+        return venue_cc.positions_cc()
+    except Exception as dropped_cc:
+        print("positions refresh failed, keeping prior view:", dropped_cc)
+        return fallback_cc
+
+
 def held_qty_cc(positions_cc, symbol_cc):
     for position_cc in positions_cc:
         if position_cc["symbol"] == symbol_cc:
@@ -75,13 +84,15 @@ def buy_slices_cc(venue_cc, symbol_cc, total_cc, slice_cc, dry_cc):
             continue
         status_cc, tag_cc, answer_cc = venue_cc.market_order_cc(
             symbol_cc, "buy", step_cc)
-        if status_cc in (200, 201) and answer_cc.get("id"):
+        order_cc = answer_cc.get("order") or answer_cc
+        if 200 <= status_cc < 300 and order_cc.get("id"):
             bought_cc += step_cc
             accepted_cc += 1
             refusals_cc = 0
             print("filled slice", symbol_cc, step_cc,
-                  "avg", answer_cc.get("avg_fill_price"),
-                  "fees", answer_cc.get("fees"))
+                  "avg", order_cc.get("avg_fill_price"),
+                  "fees", order_cc.get("fees"),
+                  "status", order_cc.get("status"))
         else:
             refusals_cc += 1
             print("refused", symbol_cc, status_cc, str(answer_cc)[:160])
@@ -96,7 +107,7 @@ def main_cc():
     dry_cc = os.environ.get("BOT_DRY", "") == "1"
     venue_cc = venue_from_env_cc()
     account_cc = venue_cc.account_cc()
-    positions_cc = venue_cc.positions_cc()
+    positions_cc = refresh_positions_cc(venue_cc, positions_cc)
     print("equity", account_cc.get("equity"), "mode", mode_cc,
           "dry", dry_cc)
     for position_cc in positions_cc:
@@ -111,20 +122,20 @@ def main_cc():
         if wing_need_cc > 0:
             buy_slices_cc(venue_cc, WING_SYMBOL_CC, wing_need_cc,
                           0.01, dry_cc)
-        positions_cc = venue_cc.positions_cc()
+        positions_cc = refresh_positions_cc(venue_cc, positions_cc)
     if mode_cc in ("convex", "all"):
         call_held_cc = held_qty_cc(positions_cc, CALL_SYMBOL_CC)
         call_need_cc = round(CALL_NET_LONG_CC - call_held_cc, 4)
         if call_need_cc > 0:
             buy_slices_cc(venue_cc, CALL_SYMBOL_CC, call_need_cc,
                           DERIBIT_SLICE_CC, dry_cc)
-        positions_cc = venue_cc.positions_cc()
+        positions_cc = refresh_positions_cc(venue_cc, positions_cc)
         put_held_cc = held_qty_cc(positions_cc, PUT_SYMBOL_CC)
         put_need_cc = round(PUT_NET_LONG_CC - put_held_cc, 4)
         if put_need_cc > 0:
             buy_slices_cc(venue_cc, PUT_SYMBOL_CC, put_need_cc,
                           DERIBIT_SLICE_CC, dry_cc)
-        positions_cc = venue_cc.positions_cc()
+        positions_cc = refresh_positions_cc(venue_cc, positions_cc)
     if mode_cc in ("listed", "all"):
         listed_held_cc = held_qty_cc(positions_cc, LISTED_SYMBOL_CC)
         listed_need_cc = int(LISTED_TARGET_CC - listed_held_cc)
