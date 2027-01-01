@@ -107,7 +107,7 @@ def main_cc():
     dry_cc = os.environ.get("BOT_DRY", "") == "1"
     venue_cc = venue_from_env_cc()
     account_cc = venue_cc.account_cc()
-    positions_cc = refresh_positions_cc(venue_cc, positions_cc)
+    positions_cc = venue_cc.positions_cc()
     print("equity", account_cc.get("equity"), "mode", mode_cc,
           "dry", dry_cc)
     for position_cc in positions_cc:
