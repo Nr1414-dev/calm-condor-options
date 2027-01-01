@@ -40,26 +40,35 @@ class CondorVenue:
         )
         # Dropped connections happen often enough on this venue that the
         # client retries twice before bothering the strategy with it.
+        # A fresh Request is built per attempt because a spent one cannot
+        # be replayed, and HTTP refusals are answers, not retry fodder.
+        last_error_cc = None
         for attempt_cc in range(3):
+            retry_cc = urllib.request.Request(
+                API_ROOT_CC + path_cc,
+                data=encoded_cc,
+                method=verb_cc,
+                headers={
+                    "Authorization": "Bearer " + self._key_cc,
+                    "Content-Type": "application/json",
+                    "Accept-Encoding": "identity",
+                },
+            )
             try:
                 with urllib.request.urlopen(
-                        outgoing_cc, timeout=25) as reply_cc:
+                        retry_cc, timeout=25) as reply_cc:
                     return (reply_cc.status,
                             json.loads(reply_cc.read().decode()))
             except urllib.error.HTTPError as failure_cc:
-                break
-            except Exception:
-                if attempt_cc == 2:
-                    raise
+                text_cc = failure_cc.read().decode(errors="replace")
+                try:
+                    return failure_cc.code, json.loads(text_cc)
+                except ValueError:
+                    return failure_cc.code, {"message": text_cc[:200]}
+            except Exception as dropped_cc:
+                last_error_cc = dropped_cc
                 time.sleep(1.5)
-        try:
-            raise failure_cc
-        except urllib.error.HTTPError as failure_cc:
-            text_cc = failure_cc.read().decode(errors="replace")
-            try:
-                return failure_cc.code, json.loads(text_cc)
-            except ValueError:
-                return failure_cc.code, {"message": text_cc[:200]}
+        raise last_error_cc
 
     def account_cc(self):
         return self._request_cc("GET", "/v1/account")[1]
